@@ -534,3 +534,11 @@ def test_file_edit_and_write_atomic_on_replace_failure(
     assert write_obs.is_error
     assert target.read_text(encoding="utf-8") == "original = 1\n"
     assert [p.name for p in tmp_path.iterdir()] == ["important.py"]
+
+
+def test_apply_patch_tool_responses_schema_accepts_add_summary(tmp_path: Path) -> None:
+    from openhands.tools.apply_patch.definition import ApplyPatchTool
+
+    tool = ApplyPatchTool.create(_conv_state(tmp_path))[0]
+    spec = tool.to_responses_tool(add_security_risk_prediction=False, add_summary=False)
+    assert spec["name"] == ApplyPatchTool.name

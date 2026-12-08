@@ -166,25 +166,118 @@ def test_non_truncated_finish_resets_consecutive_truncation_counter() -> None:
     state.transition.assert_called_once()
 
 
-def test_reasoning_only_truncated_response_gets_output_limit_nudge() -> None:
+def test_reasoning_only_truncated_response_respects_continuation_cap() -> None:
     agent = Agent(llm=LLM(model="test-model", usage_id="test"), tools=[])
     conv, state = _mock_conv_and_state()
     events: list[object] = []
 
-    resp = _chat_response(
+    for expected_count in (1, 2):
+        resp = _chat_response(
+            text="",
+            finish_reason="length",
+            reasoning_content="Deep chain of thought that hit the cap...",
+        )
+        agent._handle_no_content_response(
+            message=resp.message,
+            llm_response=resp,
+            conversation=conv,
+            state=state,
+            on_event=events.append,
+            response_type=LLMResponseType.REASONING_ONLY,
+        )
+        assert agent._consecutive_truncations == expected_count
+        state.transition.assert_not_called()
+        assert isinstance(events[-1], MessageEvent)
+        part = events[-1].llm_message.content[0]
+        assert isinstance(part, TextContent)
+        assert "output token limit" in part.text
+
+    # Third consecutive truncated no-content response stops cleanly.
+    resp3 = _chat_response(
         text="",
         finish_reason="length",
-        reasoning_content="Deep chain of thought that hit the cap...",
+        reasoning_content="Still truncated...",
     )
     agent._handle_no_content_response(
-        message=resp.message,
-        llm_response=resp,
+        message=resp3.message,
+        llm_response=resp3,
         conversation=conv,
         state=state,
         on_event=events.append,
         response_type=LLMResponseType.REASONING_ONLY,
     )
-    assert isinstance(events[-1], MessageEvent)
-    part = events[-1].llm_message.content[0]
-    assert isinstance(part, TextContent)
-    assert "output token limit" in part.text
+    assert agent._consecutive_truncations == 0
+    state.transition.assert_called_once_with(
+        ConversationExecutionStatus.FINISHED,
+        "agent hit output token limit repeatedly",
+    )
+
+
+def test_truncated_tool_call_accumulates_and_normal_tool_call_resets() -> None:
+    agent = Agent(llm=LLM(model="test-model", usage_id="test"), tools=[])
+    conv, state = _mock_conv_and_state()
+    state.confirmation_policy = None
+    events: list[object] = []
+
+    # First truncated content turn -> count = 1.
+    resp1 = _chat_response(finish_reason="length")
+    agent._handle_content_response(
+        message=resp1.message,
+        llm_response=resp1,
+        conversation=conv,
+        state=state,
+        on_event=events.append,
+    )
+    assert agent._consecutive_truncations == 1
+
+    # A truncated tool-call turn increments rather than resetting -> count = 2.
+    trunc_tc = _chat_response(
+        text="",
+        finish_reason="length",
+        tool_calls=[
+            MessageToolCall(
+                id="tc-trunc", name="missing", arguments="{}", origin="completion"
+            )
+        ],
+    )
+    agent._get_action_event = MagicMock(return_value=None)  # type: ignore[method-assign]
+    agent._handle_tool_calls(
+        message=trunc_tc.message,
+        llm_response=trunc_tc,
+        conversation=conv,
+        state=state,
+        on_event=events.append,
+    )
+    assert agent._consecutive_truncations == 2
+
+    # Next truncated content turn hits the cap and transitions to FINISHED.
+    resp3 = _chat_response(finish_reason="length")
+    agent._handle_content_response(
+        message=resp3.message,
+        llm_response=resp3,
+        conversation=conv,
+        state=state,
+        on_event=events.append,
+    )
+    assert agent._consecutive_truncations == 0
+    state.transition.assert_called_once()
+
+    # Non-truncated tool call resets a prior truncation count.
+    agent._consecutive_truncations = 1
+    ok_tc = _chat_response(
+        text="",
+        finish_reason="tool_calls",
+        tool_calls=[
+            MessageToolCall(
+                id="tc-ok", name="missing", arguments="{}", origin="completion"
+            )
+        ],
+    )
+    agent._handle_tool_calls(
+        message=ok_tc.message,
+        llm_response=ok_tc,
+        conversation=conv,
+        state=state,
+        on_event=events.append,
+    )
+    assert agent._consecutive_truncations == 0

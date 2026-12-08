@@ -1910,9 +1910,10 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
         include: list[str] | None = None,
         store: bool | None = None,
         add_security_risk_prediction: bool = False,
-        add_summary: bool = True,
         on_token: TokenCallbackType | None = None,
         call_context: LLMCallContext | None = None,
+        *,
+        add_summary: bool = True,
         **kwargs,
     ) -> LLMResponse:
         """Generate a response using the configured API mode."""
@@ -1945,9 +1946,10 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
         include: list[str] | None = None,
         store: bool | None = None,
         add_security_risk_prediction: bool = False,
-        add_summary: bool = True,
         on_token: AnyTokenCallbackType | None = None,
         call_context: LLMCallContext | None = None,
+        *,
+        add_summary: bool = True,
         **kwargs,
     ) -> LLMResponse:
         """Async variant of :meth:`generate`."""
@@ -1982,9 +1984,10 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
         messages: list[Message],
         tools: Sequence[ToolDefinition] | None = None,
         add_security_risk_prediction: bool = False,
-        add_summary: bool = True,
         on_token: TokenCallbackType | None = None,
         call_context: LLMCallContext | None = None,
+        *,
+        add_summary: bool = True,
         **kwargs,
     ) -> LLMResponse:
         """Generate a completion from the language model.
@@ -2123,9 +2126,10 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
         messages: list[Message],
         tools: Sequence[ToolDefinition] | None = None,
         add_security_risk_prediction: bool = False,
-        add_summary: bool = True,
         on_token: AnyTokenCallbackType | None = None,
         call_context: LLMCallContext | None = None,
+        *,
+        add_summary: bool = True,
         **kwargs,
     ) -> LLMResponse:
         """Async variant of :meth:`completion`.
@@ -2259,9 +2263,10 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
         include: list[str] | None = None,
         store: bool | None = None,
         add_security_risk_prediction: bool = False,
-        add_summary: bool = True,
         on_token: TokenCallbackType | None = None,
         call_context: LLMCallContext | None = None,
+        *,
+        add_summary: bool = True,
         **kwargs,
     ) -> LLMResponse:
         """Alternative invocation path using OpenAI Responses API via LiteLLM.
@@ -2445,9 +2450,10 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
         include: list[str] | None = None,
         store: bool | None = None,
         add_security_risk_prediction: bool = False,
-        add_summary: bool = True,
         on_token: AnyTokenCallbackType | None = None,
         call_context: LLMCallContext | None = None,
+        *,
+        add_summary: bool = True,
         **kwargs,
     ) -> LLMResponse:
         """Async variant of :meth:`responses`.
