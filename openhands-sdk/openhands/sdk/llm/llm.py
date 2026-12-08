@@ -200,9 +200,9 @@ ENV_ALLOW_SHORT_CONTEXT_WINDOWS: Final[str] = "ALLOW_SHORT_CONTEXT_WINDOWS"
 
 # Default max output tokens when model info only provides 'max_tokens' (ambiguous).
 # Some providers use 'max_tokens' for the total context window, not output limit.
-# This cap prevents requesting output that exceeds the context window.
-# 16384 is a safe default that works for most models (GPT-4o: 16k, Claude: 8k).
-DEFAULT_MAX_OUTPUT_TOKENS_CAP: Final[int] = 16384
+# This cap prevents requesting output that exceeds the context window while giving
+# modern reasoning models sufficient headroom (32k matches OpenCode's fallback).
+DEFAULT_MAX_OUTPUT_TOKENS_CAP: Final[int] = 32768
 
 # Some providers (notably AWS Bedrock for Anthropic models) enforce
 # ``input_tokens + max_tokens <= context_window`` on a single shared window.
@@ -1532,6 +1532,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
         add_security_risk_prediction: bool,
         kwargs: dict[str, Any],
         call_context: LLMCallContext | None = None,
+        add_summary: bool = True,
     ) -> tuple[
         list[dict[str, Any]],
         list[ChatCompletionToolParam],
@@ -1553,6 +1554,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
             add_security_risk_prediction,
             kwargs,
             call_context=call_context,
+            add_summary=add_summary,
         )
 
     async def _aprepare_completion_params(
@@ -1562,6 +1564,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
         add_security_risk_prediction: bool,
         kwargs: dict[str, Any],
         call_context: LLMCallContext | None = None,
+        add_summary: bool = True,
     ) -> tuple[
         list[dict[str, Any]],
         list[ChatCompletionToolParam],
@@ -1583,6 +1586,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
             add_security_risk_prediction,
             kwargs,
             call_context=call_context,
+            add_summary=add_summary,
         )
 
     def _finalize_completion_params(
@@ -1592,6 +1596,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
         add_security_risk_prediction: bool,
         kwargs: dict[str, Any],
         call_context: LLMCallContext | None = None,
+        add_summary: bool = True,
     ) -> tuple[
         list[dict[str, Any]],
         list[ChatCompletionToolParam],
@@ -1619,6 +1624,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
             cc_tools = [
                 t.to_openai_tool(
                     add_security_risk_prediction=add_security_risk_prediction,
+                    add_summary=add_summary,
                 )
                 for t in tools
             ]
@@ -1691,6 +1697,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
         add_security_risk_prediction: bool,
         kwargs: dict[str, Any],
         call_context: LLMCallContext | None = None,
+        add_summary: bool = True,
     ) -> tuple[
         str | None,
         list[dict[str, Any]],
@@ -1715,6 +1722,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
             add_security_risk_prediction,
             kwargs,
             call_context=call_context,
+            add_summary=add_summary,
         )
 
     async def _aprepare_responses_params(
@@ -1726,6 +1734,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
         add_security_risk_prediction: bool,
         kwargs: dict[str, Any],
         call_context: LLMCallContext | None = None,
+        add_summary: bool = True,
     ) -> tuple[
         str | None,
         list[dict[str, Any]],
@@ -1749,6 +1758,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
             add_security_risk_prediction,
             kwargs,
             call_context=call_context,
+            add_summary=add_summary,
         )
 
     def _finalize_responses_params(
@@ -1761,6 +1771,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
         add_security_risk_prediction: bool,
         kwargs: dict[str, Any],
         call_context: LLMCallContext | None = None,
+        add_summary: bool = True,
     ) -> tuple[
         str | None,
         list[dict[str, Any]],
@@ -1782,6 +1793,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
             [
                 t.to_responses_tool(
                     add_security_risk_prediction=add_security_risk_prediction,
+                    add_summary=add_summary,
                 )
                 for t in tools
             ]
@@ -1898,6 +1910,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
         include: list[str] | None = None,
         store: bool | None = None,
         add_security_risk_prediction: bool = False,
+        add_summary: bool = True,
         on_token: TokenCallbackType | None = None,
         call_context: LLMCallContext | None = None,
         **kwargs,
@@ -1910,6 +1923,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
                 include=include,
                 store=store,
                 add_security_risk_prediction=add_security_risk_prediction,
+                add_summary=add_summary,
                 on_token=on_token,
                 call_context=call_context,
                 **kwargs,
@@ -1918,6 +1932,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
             messages=messages,
             tools=tools,
             add_security_risk_prediction=add_security_risk_prediction,
+            add_summary=add_summary,
             on_token=on_token,
             call_context=call_context,
             **kwargs,
@@ -1930,6 +1945,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
         include: list[str] | None = None,
         store: bool | None = None,
         add_security_risk_prediction: bool = False,
+        add_summary: bool = True,
         on_token: AnyTokenCallbackType | None = None,
         call_context: LLMCallContext | None = None,
         **kwargs,
@@ -1942,6 +1958,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
                 include=include,
                 store=store,
                 add_security_risk_prediction=add_security_risk_prediction,
+                add_summary=add_summary,
                 on_token=on_token,
                 call_context=call_context,
                 **kwargs,
@@ -1950,6 +1967,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
             messages=messages,
             tools=tools,
             add_security_risk_prediction=add_security_risk_prediction,
+            add_summary=add_summary,
             on_token=on_token,
             call_context=call_context,
             **kwargs,
@@ -1964,6 +1982,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
         messages: list[Message],
         tools: Sequence[ToolDefinition] | None = None,
         add_security_risk_prediction: bool = False,
+        add_summary: bool = True,
         on_token: TokenCallbackType | None = None,
         call_context: LLMCallContext | None = None,
         **kwargs,
@@ -2022,6 +2041,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
             add_security_risk_prediction,
             kwargs,
             call_context=call_context,
+            add_summary=add_summary,
         )
 
         @self._make_retry_decorator()
@@ -2060,6 +2080,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
                     messages,
                     tools,
                     add_security_risk_prediction=add_security_risk_prediction,
+                    add_summary=add_summary,
                     on_token=on_token,
                     call_context=call_context,
                     **_caller_kwargs,
@@ -2075,6 +2096,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
                     messages,
                     tools,
                     add_security_risk_prediction=add_security_risk_prediction,
+                    add_summary=add_summary,
                     on_token=on_token,
                     call_context=call_context,
                     **_caller_kwargs,
@@ -2085,6 +2107,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
                     messages,
                     tools,
                     add_security_risk_prediction=add_security_risk_prediction,
+                    add_summary=add_summary,
                     on_token=on_token,
                     call_context=call_context,
                     **_caller_kwargs,
@@ -2100,6 +2123,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
         messages: list[Message],
         tools: Sequence[ToolDefinition] | None = None,
         add_security_risk_prediction: bool = False,
+        add_summary: bool = True,
         on_token: AnyTokenCallbackType | None = None,
         call_context: LLMCallContext | None = None,
         **kwargs,
@@ -2144,6 +2168,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
             add_security_risk_prediction,
             kwargs,
             call_context=call_context,
+            add_summary=add_summary,
         )
 
         @self._make_retry_decorator()
@@ -2183,6 +2208,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
                     messages,
                     tools,
                     add_security_risk_prediction=add_security_risk_prediction,
+                    add_summary=add_summary,
                     on_token=on_token,
                     call_context=call_context,
                     **_caller_kwargs,
@@ -2201,6 +2227,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
                     messages,
                     tools,
                     add_security_risk_prediction=add_security_risk_prediction,
+                    add_summary=add_summary,
                     on_token=on_token,
                     call_context=call_context,
                     **_caller_kwargs,
@@ -2214,6 +2241,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
                     messages,
                     tools,
                     add_security_risk_prediction=add_security_risk_prediction,
+                    add_summary=add_summary,
                     on_token=_fb_token,
                     call_context=call_context,
                     **_caller_kwargs,
@@ -2231,6 +2259,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
         include: list[str] | None = None,
         store: bool | None = None,
         add_security_risk_prediction: bool = False,
+        add_summary: bool = True,
         on_token: TokenCallbackType | None = None,
         call_context: LLMCallContext | None = None,
         **kwargs,
@@ -2290,6 +2319,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
             add_security_risk_prediction,
             kwargs,
             call_context=call_context,
+            add_summary=add_summary,
         )
 
         @self._make_retry_decorator()
@@ -2366,6 +2396,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
                     include,
                     store,
                     add_security_risk_prediction=add_security_risk_prediction,
+                    add_summary=add_summary,
                     on_token=on_token,
                     call_context=call_context,
                     **_caller_kwargs,
@@ -2383,6 +2414,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
                     include,
                     store,
                     add_security_risk_prediction=add_security_risk_prediction,
+                    add_summary=add_summary,
                     on_token=on_token,
                     call_context=call_context,
                     **_caller_kwargs,
@@ -2395,6 +2427,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
                     include,
                     store,
                     add_security_risk_prediction=add_security_risk_prediction,
+                    add_summary=add_summary,
                     on_token=on_token,
                     call_context=call_context,
                     **_caller_kwargs,
@@ -2412,6 +2445,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
         include: list[str] | None = None,
         store: bool | None = None,
         add_security_risk_prediction: bool = False,
+        add_summary: bool = True,
         on_token: AnyTokenCallbackType | None = None,
         call_context: LLMCallContext | None = None,
         **kwargs,
@@ -2457,6 +2491,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
             add_security_risk_prediction,
             kwargs,
             call_context=call_context,
+            add_summary=add_summary,
         )
 
         @self._make_retry_decorator()
@@ -2560,6 +2595,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
                     include,
                     store,
                     add_security_risk_prediction=add_security_risk_prediction,
+                    add_summary=add_summary,
                     on_token=on_token,
                     call_context=call_context,
                     **_caller_kwargs,
@@ -2580,6 +2616,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
                     include,
                     store,
                     add_security_risk_prediction=add_security_risk_prediction,
+                    add_summary=add_summary,
                     on_token=on_token,
                     call_context=call_context,
                     **_caller_kwargs,
@@ -2593,6 +2630,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
                     include,
                     store,
                     add_security_risk_prediction=add_security_risk_prediction,
+                    add_summary=add_summary,
                     on_token=_fb_token,
                     call_context=call_context,
                     **_caller_kwargs,
@@ -3436,6 +3474,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
         messages: list[Message],
         tools: Sequence[ToolDefinition] | None = None,
         add_security_risk_prediction: bool = False,
+        add_summary: bool = True,
     ) -> int:
         logger.debug(
             "Message objects now include serialized tool calls in token counting"
@@ -3444,6 +3483,7 @@ class LLM(BaseModel, RetryMixin, NonNativeToolCallingMixin):
         cc_tools = [
             tool.to_openai_tool(
                 add_security_risk_prediction=add_security_risk_prediction,
+                add_summary=add_summary,
             )
             for tool in tools or []
         ]
